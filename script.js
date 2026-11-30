@@ -1090,14 +1090,16 @@ document.addEventListener("DOMContentLoaded", async () => {
             detailInclusoSelect.focus();
             return;
         }
-        // Todo açaí precisa ter complemento OU estar marcado como "Só açaí puro"
+        // Todo açaí precisa ter alguma coisa: complemento, adicional (ex.: só morango) ou "Só açaí puro".
+        // Só vira açaí puro (com acréscimo) quando o cliente marca essa opção.
         if (temEscolhaComplementos(detailProdutoAtual)) {
-            const vazio = detailComplementosPorCopo.findIndex((sel, i) => !sel.length && !detailPuroPorCopo[i]);
+            const vazio = detailComplementosPorCopo.findIndex((sel, i) =>
+                !sel.length && !detailPuroPorCopo[i] && !(detailAdicionaisPorCopo[i] || []).length);
             if (vazio >= 0) {
                 const copos = coposDoProduto(detailProdutoAtual);
                 const tc = tamanhosDosCopos(detailTamanhoAtual()?.nome || "", copos);
                 const qual = copos > 1 ? `do ${vazio + 1}º açaí${tc[vazio] ? ` (${tc[vazio]})` : ""}` : "do seu açaí";
-                alert(`Escolha os complementos ${qual} ou marque "Só açaí puro, sem complementos"${precoAcaiPuro(detailProdutoAtual) ? ` (+ ${formatarMoeda(precoAcaiPuro(detailProdutoAtual))})` : ""}.`);
+                alert(`Escolha um complemento ou adicional ${qual}, ou marque "Só açaí puro, sem complementos"${precoAcaiPuro(detailProdutoAtual) ? ` (+ ${formatarMoeda(precoAcaiPuro(detailProdutoAtual))})` : ""}.`);
                 const alvo = detailComplementosLista.querySelector(`[data-copo-bloco="${vazio}"]`) || detailComplementosGroup;
                 alvo.scrollIntoView({ behavior: "smooth", block: "center" });
                 alvo.classList.add("pedir-atencao");
@@ -1529,7 +1531,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             item.complementosPorCopo.forEach((sel, i) => {
                 const adic = (item.adicionaisPorCopo?.[i] || []).map((a) => `+ ${a.nome}`);
                 const puro = item.acaiPuroPorCopo?.[i];
-                partes.push(`${i + 1}º açaí${tamCopos[i] ? ` (${tamCopos[i]})` : ""}: ${puro ? "AÇAÍ PURO (sem complementos)" : sel.length ? sel.join(", ") : "sem complementos"}${adic.length ? ` (${adic.join(", ")})` : ""}`);
+                partes.push(`${i + 1}º açaí${tamCopos[i] ? ` (${tamCopos[i]})` : ""}: ${puro ? `AÇAÍ PURO (sem complementos)${adic.length ? ` (${adic.join(", ")})` : ""}` : sel.length ? `${sel.join(", ")}${adic.length ? ` (${adic.join(", ")})` : ""}` : adic.length ? `só adicional: ${adic.join(", ")}` : "sem complementos"}`);
             });
         } else if (item.acaiPuroPorCopo?.[0]) {
             partes.push("AÇAÍ PURO (sem complementos)");
