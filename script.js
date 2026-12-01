@@ -2433,6 +2433,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         const texto = JSON.stringify(_ordenar(JSON.parse(JSON.stringify(novo))));
         const mudou = texto !== _cardapioTexto;
         if (mudou) _guardarCardapio(texto);
+        // Tela já está com os dados do servidor: libera a próxima atualização automática desta aba
+        // (antes a trava ficava presa e, depois da 1ª recarga, as mudanças seguintes não apareciam)
+        if (!mudou) { try { sessionStorage.removeItem("acaidabru-recarregou"); } catch (e) { /* ignora */ } }
         if (!_cardapioGuardado || !mudou) return;
         let jaRecarregou = false;
         try { jaRecarregou = sessionStorage.getItem("acaidabru-recarregou") === "1"; } catch (e) { /* ignora */ }
