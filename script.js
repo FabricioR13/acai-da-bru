@@ -2435,12 +2435,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (mudou) _guardarCardapio(texto);
         // Tela já está com os dados do servidor: libera a próxima atualização automática desta aba
         // (antes a trava ficava presa e, depois da 1ª recarga, as mudanças seguintes não apareciam)
-        if (!mudou) { try { sessionStorage.removeItem("acaidabru-recarregou"); } catch (e) { /* ignora */ } }
         if (!_cardapioGuardado || !mudou) return;
         let jaRecarregou = false;
-        try { jaRecarregou = sessionStorage.getItem("acaidabru-recarregou") === "1"; } catch (e) { /* ignora */ }
-        if (jaRecarregou) return; // nunca recarrega duas vezes seguidas
-        try { sessionStorage.setItem("acaidabru-recarregou", "1"); } catch (e) { /* ignora */ }
+        // Só evita recarregar de novo logo em seguida (15 s), para nunca entrar em repetição;
+        // depois disso, qualquer mudança nova da Bru volta a atualizar a tela sozinha
+        try { jaRecarregou = Date.now() - Number(sessionStorage.getItem("acaidabru-recarregou") || 0) < 15000; } catch (e) { /* ignora */ }
+        if (jaRecarregou) return;
+        try { sessionStorage.setItem("acaidabru-recarregou", String(Date.now())); } catch (e) { /* ignora */ }
         if (!carrinho.length) { location.reload(); return; }
         // Cliente já começou a montar o pedido: não some com o carrinho, só avisa
         const aviso = document.createElement("button");
