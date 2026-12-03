@@ -2422,7 +2422,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     };
 
     // --- INICIALIZAÇÃO ---
-    carregarAvaliacoesLoja();
+    // Avaliações: só lê o banco quando o cliente rola até perto delas (economiza até 30
+    // leituras por visita de quem só faz o pedido). Sem suporte ao observador, lê na hora.
+    (() => {
+        const secao = document.getElementById("avaliacoes");
+        if (!secao || !("IntersectionObserver" in window)) { carregarAvaliacoesLoja(); return; }
+        // marcador invisível no lugar da seção (que começa escondida até ter avaliações)
+        const marco = document.createElement("div");
+        marco.style.cssText = "height:1px;width:100%";
+        secao.parentNode.insertBefore(marco, secao);
+        const obs = new IntersectionObserver((ents) => {
+            if (!ents.some((e) => e.isIntersecting)) return;
+            obs.disconnect();
+            carregarAvaliacoesLoja();
+        }, { rootMargin: "600px 0px" });
+        obs.observe(marco);
+    })();
     renderPromocoes();
     filtrarEMostrarProdutos();
     atualizarCarrinho();

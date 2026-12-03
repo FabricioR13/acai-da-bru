@@ -201,6 +201,9 @@
     }
     .rank-pos { display: inline-block; min-width: 26px; color: var(--gold); font-weight: 700; font-size: .8rem; }
     .rank-zerado td { color: var(--muted); }
+    .mes-atualizado { color: var(--muted); font-size: .72rem; align-self: center; }
+    .aviso-sem-conexao { border: 1px solid #d93025; border-radius: 10px; padding: 14px; }
+    .aviso-sem-conexao i { color: #d93025; }
     .btn-confirmar { background: #25d366; color: #fff; border: 0; font-weight: 700; }
     .btn-confirmar:hover { filter: brightness(1.05); color: #fff; }
     .msgs-cliente { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--border); }
@@ -844,6 +847,8 @@
         </div>
         <div class="ped-controles">
           <input type="month" id="painel-mes" onchange="carregarPainel()" aria-label="Mês do painel">
+          <button class="btn btn-ghost btn-sm" onclick="atualizarMes('painel')" title="Ler os números de novo agora"><i class="fa-solid fa-rotate"></i> Atualizar</button>
+          <small class="mes-atualizado" id="painel-atualizado"></small>
           <button class="btn btn-primary btn-sm" onclick="gerarRelatorioMensal()"><i class="fa-solid fa-file-lines"></i> Relatório do mês (PDF)</button>
         </div>
       </div>
@@ -878,6 +883,8 @@
         </div>
         <div class="ped-controles">
           <input type="month" id="caixa-mes" onchange="carregarCaixa()" aria-label="Mês do caixa">
+          <button class="btn btn-ghost btn-sm" onclick="atualizarMes('caixa')" title="Ler os números de novo agora"><i class="fa-solid fa-rotate"></i> Atualizar</button>
+          <small class="mes-atualizado" id="caixa-atualizado"></small>
           <button class="btn btn-ghost btn-sm" onclick="exportarCaixaCSV()"><i class="fa-solid fa-file-csv"></i> Exportar planilha</button>
         </div>
       </div>
@@ -1196,6 +1203,8 @@
     <div id="tab-relatorio" class="tab-panel">
       <div class="toolbar">
         <input type="month" id="relatorio-mes" onchange="carregarRelatorio()">
+        <button class="btn btn-ghost btn-sm" onclick="atualizarMes('relatorio')" title="Ler os números de novo agora"><i class="fa-solid fa-rotate"></i> Atualizar</button>
+        <small class="mes-atualizado" id="relatorio-atualizado"></small>
         <button class="btn btn-ghost" onclick="imprimirRelatorioMensal()"><i class="fa-solid fa-print"></i> Imprimir relatório</button>
       </div>
       <div class="stats-row stats-relatorio">
@@ -2441,6 +2450,8 @@ function assinarPedidos() {
           novos.forEach(p => p._novo = true);
         }
       }
+      // Algum pedido mudou: os números do mês desse dia precisam ser lidos de novo na próxima vez
+      if (_pedidosVistos && snap.docChanges().length) _invalidarMes(campo.value.slice(0, 7));
       _pedidosVistos = new Set(lista.map(p => p.docId));
       // mantém o destaque de "novo" de quem já estava destacado
       const destacados = new Set(_pedidos.filter(p => p._novo).map(p => p.docId));
@@ -2448,7 +2459,11 @@ function assinarPedidos() {
       _pedidos = lista;
       renderPedidos();
     }, e => {
-      document.getElementById("ped-lista").innerHTML = `<div class="empty-state"><i class="fa-solid fa-triangle-exclamation"></i><p>Não foi possível carregar os pedidos: ${_escAttr(e.message)}.<br>Confira se as regras novas do Firestore foram publicadas.</p></div>`;
+      // Sem conexão / limite do dia: avisa e religa sozinho em 30 s (sem precisar recarregar)
+      console.warn("[pedidos]", e);
+      document.getElementById("ped-lista").innerHTML = `<div class="empty-state aviso-sem-conexao"><i class="fa-solid fa-wifi"></i><p><strong>Sem conexão com os pedidos agora.</strong><br>Pode ser a internet ou o limite do dia do Firebase. Tentando de novo em 30 segundos…</p><button class="btn btn-ghost btn-sm" onclick="assinarPedidos()"><i class="fa-solid fa-rotate"></i> Tentar agora</button></div>`;
+      clearTimeout(_novaTentativa.pedidos);
+      _novaTentativa.pedidos = setTimeout(assinarPedidos, 30000);
     });
 }
 
@@ -2548,7 +2563,7 @@ async function avancarPedido(docId, etapa, avisar) {
   }
   p._novo = false;
   try {
-    await db.collection("pedidos").doc(docId).update({
+    _invalidarMes(); await db.collection("pedidos").doc(docId).update({
       status: etapa,
       [`etapas.${etapa}`]: firebase.firestore.FieldValue.serverTimestamp(),
     });
@@ -2643,7 +2658,7 @@ async function marcarPago(docId, pago) {
     }
   }
   try {
-    await db.collection("pedidos").doc(docId).update({ pago, pagoEm: pago ? firebase.firestore.FieldValue.serverTimestamp() : null });
+    _invalidarMes(); await db.collection("pedidos").doc(docId).update({ pago, pagoEm: pago ? firebase.firestore.FieldValue.serverTimestamp() : null });
     toast(pago ? `${_nomePedido(p)} marcado como pago` : `${_nomePedido(p)} voltou para "não pago"`, "ok");
     // PIX caiu num pedido que ainda estava em "Recebido": já entra em preparo (a mensagem acima já avisou)
     if (pago && p && /pix/i.test(p.pagamento || "") && _etapaDe(p) === "recebido") await avancarPedido(docId, "preparo", false);
@@ -2667,7 +2682,7 @@ function abrirPedidoDetalhe(docId) {
     fecharModal("ped-modal");
     document.getElementById("confirm-msg").textContent = `Excluir o pedido ${_nomePedido(p)} de ${p.cliente || "cliente"}? Use só para pedidos de teste ou duplicados — ele some também dos relatórios.`;
     document.getElementById("confirm-ok-btn").onclick = async () => {
-      try { await movimentarEstoqueDoc("pedidos", docId, +1, "Cancelado: pedido excluído"); await db.collection("pedidos").doc(docId).delete(); toast("Pedido excluído.", "ok"); fecharModal("confirm-modal"); }
+      try { await movimentarEstoqueDoc("pedidos", docId, +1, "Cancelado: pedido excluído"); _invalidarMes(); await db.collection("pedidos").doc(docId).delete(); toast("Pedido excluído.", "ok"); fecharModal("confirm-modal"); }
       catch (e) { toast("Erro: " + e.message, "err"); }
     };
     abrirModal("confirm-modal");
@@ -2707,15 +2722,57 @@ function _textoSaidasEstoque(es) {
   if (!es || (!es.perdaN && !es.parcN)) return "";
   return [es.perdaN ? `Perdas ${_brl(es.perdaCusto)} (${es.perdaN})` : "", es.parcN ? `Parcerias ${_brl(es.parcCusto)} (${es.parcN})` : ""].filter(Boolean).join(" · ");
 }
-async function carregarCaixaMes(mesStr) {
+// ── DADOS DO MÊS GUARDADOS NO PAINEL (economia de leituras do Firebase) ──
+// Painel, Caixa e Relatório liam o mês inteiro (pedidos, balcão, caixa e estoque) toda vez
+// que a aba abria — 2 a 3 mil leituras por abertura. Agora o mês fica guardado enquanto o
+// painel está aberto: meses passados por 6 h, o mês atual por 10 min ou até mudar algum
+// pedido/lançamento. O botão "Atualizar" lê de novo na hora.
+const _cacheMes = {};
+const _VALIDADE_MES_ATUAL = 10 * 60 * 1000, _VALIDADE_MES_PASSADO = 6 * 60 * 60 * 1000;
+function _invalidarMes(mesStr) {
+  if (mesStr) delete _cacheMes[mesStr];
+  else Object.keys(_cacheMes).forEach(k => delete _cacheMes[k]);
+}
+function carregarCaixaMes(mesStr, forcar = false) {
+  const c = _cacheMes[mesStr];
+  const validade = mesStr === mesAtualStr() ? _VALIDADE_MES_ATUAL : _VALIDADE_MES_PASSADO;
+  if (!forcar && c && Date.now() - c.t < validade) return c.p;
+  const p = _lerCaixaMes(mesStr);
+  _cacheMes[mesStr] = { t: Date.now(), p };
+  p.catch(() => { if (_cacheMes[mesStr]?.p === p) delete _cacheMes[mesStr]; }); // erro não fica guardado
+  return p;
+}
+const _horaCacheMes = (mesStr) => _cacheMes[mesStr] ? new Date(_cacheMes[mesStr].t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
+function atualizarMes(aba) {
+  const id = { painel: "painel-mes", caixa: "caixa-mes", relatorio: "relatorio-mes" }[aba];
+  const mes = document.getElementById(id).value || mesAtualStr();
+  _invalidarMes(mes);
+  if (aba === "painel") { _invalidarMes(_mesAnterior(mes)); carregarPainel(); }
+  else if (aba === "caixa") carregarCaixa();
+  else carregarRelatorio();
+}
+// Banco fora do ar ou limite do dia: mostra aviso (nunca R$ 0,00) e tenta de novo sozinho
+const _novaTentativa = {};
+function _avisoSemConexao(aba, e, onde, colspan) {
+  console.warn(`[${aba}]`, e);
+  const msg = `<div class="empty-state aviso-sem-conexao"><i class="fa-solid fa-wifi"></i><p><strong>Sem conexão com o banco de dados agora.</strong><br>Pode ser a internet ou o limite do dia do Firebase. Tentando de novo em 30 segundos…</p><button class="btn btn-ghost btn-sm" onclick="atualizarMes('${aba}')"><i class="fa-solid fa-rotate"></i> Tentar agora</button></div>`;
+  const el = document.getElementById(onde);
+  if (el) el.innerHTML = colspan ? `<tr><td colspan="${colspan}">${msg}</td></tr>` : msg;
+  clearTimeout(_novaTentativa[aba]);
+  _novaTentativa[aba] = setTimeout(() => { if (document.getElementById(`tab-${aba}`)?.classList.contains("active")) atualizarMes(aba); }, 30000);
+}
+
+async function _lerCaixaMes(mesStr) {
   const [ano, mes] = mesStr.split("-").map(Number);
   const inicio = new Date(ano, mes - 1, 1), fim = new Date(ano, mes, 1);
   const faixa = (c) => db.collection(c).where(c === "caixa" ? "data" : "criadoEm", ">=", inicio).where(c === "caixa" ? "data" : "criadoEm", "<", fim).get();
+  // Erro de conexão/limite sobe (vira aviso na tela). Só as parcerias/perdas do estoque,
+  // que são um extra, podem faltar sem travar o resto.
   const [m, v, p, em] = await Promise.all([
-    faixa("caixa").catch(e => { console.warn(e); return { docs: [] }; }),
-    faixa("vendas").catch(e => { console.warn(e); return { docs: [] }; }),
-    faixa("pedidos").catch(e => { console.warn(e); return { docs: [] }; }),
-    faixa("estoqueMov").catch(e => { console.warn(e); return { docs: [] }; }),
+    faixa("caixa"),
+    faixa("vendas"),
+    faixa("pedidos"),
+    faixa("estoqueMov").catch(e => { if (e.code !== "permission-denied") throw e; console.warn(e); return { docs: [] }; }),
   ]);
   // Parcerias e perdas do estoque (aba Estoque): custo de cada registro, contado uma vez por lote
   const estoqueSaidas = { parcN: 0, parcCusto: 0, parcVenda: 0, perdaN: 0, perdaCusto: 0 };
@@ -2745,8 +2802,9 @@ async function carregarCaixa() {
     const r = await carregarCaixaMes(campo.value);
     _caixaManual = r.manual; _caixaVendas = r.vendas; _caixaPedidos = r.pedidos; _lancamentosCaixa = r.lanc; _caixaEstoqueSaidas = r.estoqueSaidas;
     renderCaixa();
+    const h = document.getElementById("caixa-atualizado"); if (h) h.textContent = `Atualizado às ${_horaCacheMes(campo.value)}`;
   } catch (e) {
-    document.getElementById("caixa-tabela").innerHTML = `<tr><td colspan="7"><div class="empty-state"><p>Erro ao carregar o caixa: ${_escAttr(e.message)}</p></div></td></tr>`;
+    _avisoSemConexao("caixa", e, "caixa-tabela", 7);
   }
 }
 
@@ -2807,7 +2865,7 @@ async function salvarLancamento() {
   // Hoje: guarda a hora atual; outro dia: meio-dia (para não "pular" de dia por fuso)
   const data = dataStr === _hojeISO() ? agora : new Date(a, m - 1, d, 12, 0, 0);
   try {
-    await db.collection("caixa").add({
+    _invalidarMes(); await db.collection("caixa").add({
       tipo: _tipoLanc,
       categoria: document.getElementById("lanc-categoria").value,
       descricao, valor,
@@ -2828,7 +2886,7 @@ function excluirLancamento(docId) {
   const l = _caixaManual.find(x => x.docId === docId);
   document.getElementById("confirm-msg").textContent = `Excluir o lançamento "${l?.descricao || l?.categoria || ""}" de ${_brl(l?.valor)}?`;
   document.getElementById("confirm-ok-btn").onclick = async () => {
-    try { await db.collection("caixa").doc(docId).delete(); toast("Lançamento excluído.", "ok"); fecharModal("confirm-modal"); await carregarCaixa(); }
+    try { _invalidarMes(); await db.collection("caixa").doc(docId).delete(); toast("Lançamento excluído.", "ok"); fecharModal("confirm-modal"); await carregarCaixa(); }
     catch (e) { toast("Erro: " + e.message, "err"); }
   };
   abrirModal("confirm-modal");
@@ -2973,8 +3031,9 @@ async function carregarPainel() {
     P.estoqueSaidas = atual.estoqueSaidas; A.estoqueSaidas = ant.estoqueSaidas;
     _painel = { mes: campo.value, P, A };
     renderPainel(P, A, campo.value);
+    const h = document.getElementById("painel-atualizado"); if (h) h.textContent = `Atualizado às ${_horaCacheMes(campo.value)}`;
   } catch (e) {
-    document.getElementById("painel-kpis").innerHTML = `<div class="empty-state"><p>Erro ao calcular o painel: ${_escAttr(e.message)}</p></div>`;
+    _avisoSemConexao("painel", e, "painel-kpis");
   }
 }
 
@@ -3625,7 +3684,7 @@ async function salvarReposicao() {
   try {
     await db.collection("estoque").doc(docId).update({ quantidade: _estTemQtd(e) ? firebase.firestore.FieldValue.increment(qtd) : qtd });
     await db.collection("estoqueMov").add({ itemId: docId, nome: e.nome, qtd, motivo: "Reposição", criadoEm: firebase.firestore.FieldValue.serverTimestamp() });
-    if (valor > 0) await db.collection("caixa").add({
+    _invalidarMes(); if (valor > 0) await db.collection("caixa").add({
       tipo: "saida", categoria: document.getElementById("rep-categoria").value,
       descricao: `Compra para o estoque: ${e.nome} — ${_fmtQtd(qtd)}`, valor,
       forma: document.getElementById("rep-forma").value,
@@ -4066,7 +4125,7 @@ async function npSalvar() {
       pago, pagoEm: pago ? firebase.firestore.FieldValue.serverTimestamp() : null,
     };
     if (etapa !== "recebido") dados.etapas = { [etapa]: firebase.firestore.FieldValue.serverTimestamp() };
-    const ref = await db.collection("pedidos").add(dados);
+    _invalidarMes(); const ref = await db.collection("pedidos").add(dados);
     if (ETAPAS_QUE_BAIXAM.includes(etapa)) movimentarEstoqueDoc("pedidos", ref.id, -1, `Pedido ${numero ? "Nº " + numero : ""} — ${nome}`);
     if (janela) {
       const p = { ...dados, docId: ref.id };
@@ -5909,7 +5968,7 @@ async function pdvFinalizarVenda() {
 
   try {
     const refVenda = db.collection("vendas").doc();
-    await refVenda.set(venda);
+    _invalidarMes(); await refVenda.set(venda);
     await movimentarEstoqueDoc("vendas", refVenda.id, -1, "Venda no PDV");
 
     toast("Venda finalizada com sucesso!", "ok");
@@ -6118,7 +6177,7 @@ function confirmarExclusaoVenda(docId, origem) {
   document.getElementById("confirm-ok-btn").onclick = async () => {
     try {
       await movimentarEstoqueDoc("vendas", docId, +1, "Venda excluída");
-      await db.collection("vendas").doc(docId).delete();
+      _invalidarMes(); await db.collection("vendas").doc(docId).delete();
       toast("Venda excluída.", "ok");
       fecharModal("confirm-modal");
       // mantém PDV e Relatório sincronizados, já que ambos listam a mesma coleção "vendas"
@@ -6132,31 +6191,15 @@ function confirmarExclusaoVenda(docId, origem) {
 async function carregarRelatorio() {
   try {
     const mesStr = document.getElementById("relatorio-mes").value || mesAtualStr();
-    const [ano, mes] = mesStr.split("-").map(Number);
-    const inicio = new Date(ano, mes - 1, 1, 0, 0, 0, 0);
-    const fim    = new Date(ano, mes, 1, 0, 0, 0, 0);
-    const snap = await db.collection("vendas")
-      .where("criadoEm", ">=", inicio)
-      .where("criadoEm", "<", fim)
-      .orderBy("criadoEm", "desc")
-      .get();
-    vendasRelatorio = snap.docs.map(d => ({ docId: d.id, ...d.data() }));
-    // Pedidos do site do mesmo mês (se a coleção ainda não existir ou as regras não
-    // estiverem publicadas, o relatório continua funcionando só com o balcão)
-    try {
-      const snapSite = await db.collection("pedidos")
-        .where("criadoEm", ">=", inicio)
-        .where("criadoEm", "<", fim)
-        .get();
-      pedidosSiteRelatorio = snapSite.docs.map(d => ({ docId: d.id, ...d.data() }));
-    } catch (e) {
-      console.warn("Pedidos do site indisponíveis no relatório:", e);
-      pedidosSiteRelatorio = [];
-    }
+    // Mesmo mês guardado do Painel/Caixa (não lê o banco de novo se já leu há pouco)
+    const r = await carregarCaixaMes(mesStr);
+    const ms = (x) => x.criadoEm?.toMillis ? x.criadoEm.toMillis() : 0;
+    vendasRelatorio = [...r.vendas].sort((a, b) => ms(b) - ms(a));
+    pedidosSiteRelatorio = [...r.pedidos];
     renderRelatorio();
+    const h = document.getElementById("relatorio-atualizado"); if (h) h.textContent = `Atualizado às ${_horaCacheMes(mesStr)}`;
   } catch(e) {
-    document.getElementById("relatorio-tabela").innerHTML =
-      `<tr><td colspan="7"><div class="empty-state"><i class="fa-solid fa-triangle-exclamation"></i><p>Erro ao carregar relatório: ${e.message}</p></div></td></tr>`;
+    _avisoSemConexao("relatorio", e, "relatorio-tabela", 7);
   }
 }
 
