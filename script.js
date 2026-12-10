@@ -1415,6 +1415,43 @@ document.addEventListener("DOMContentLoaded", async () => {
     // configurado de jeitos diferentes como itens separados. O controle de estoque continua
     // somando as quantidades de TODAS as combinações do mesmo produto, já que o estoque é
     // cadastrado por produto, não por combinação.
+    // Quantos dá para vender de um tamanho/sabor, pelo estoque ligado no painel (campo
+    // limiteEstoque, gravado pelo painel: "tamanho|sabor" → quantidade). null = sem limite.
+    const _norm = (t) => String(t || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const _tamChave = (produto, tamanho) => (tamanhosDoProduto(produto).length > 1 ? (tamanho || "") : "*");
+    const limiteDoEstoque = (produto, tamanho, opcao) => {
+        const lim = produto && produto.limiteEstoque;
+        if (!lim || typeof lim !== "object") return null;
+        const t = _norm(_tamChave(produto, tamanho)), o = _norm(opcao || "*");
+        let achou = null;
+        Object.entries(lim).forEach(([k, v]) => {
+            const [kt, ko] = k.split("|").map(_norm);
+            if ((kt === "*" || t === "*" || kt === t) && (ko === "*" || o === "*" || ko === o)) {
+                const n = Math.max(0, Number(v) || 0);
+                achou = achou === null ? n : Math.min(achou, n);
+            }
+        });
+        return achou;
+    };
+    // Quantos desse mesmo tamanho/sabor já estão no carrinho
+    const qtdNoCarrinhoMesmoItem = (produto, tamanho, opcao) => {
+        const t = _norm(_tamChave(produto, tamanho)), o = _norm(opcao || "*");
+        return carrinho
+            .filter((i) => i.id === produto.id && _norm(_tamChave(produto, i.tamanhoSelecionado)) === t && _norm(i.opcaoInclusaSelecionada || "*") === o)
+            .reduce((acc, i) => acc + i.quantidade, 0);
+    };
+    // true = pode pôr mais um; false = avisou o cliente que não tem
+    const cabeMaisUm = (produto, tamanho, opcao) => {
+        const lim = limiteDoEstoque(produto, tamanho, opcao);
+        if (lim === null) return true;
+        if (qtdNoCarrinhoMesmoItem(produto, tamanho, opcao) + 1 <= lim) return true;
+        const nome = [produto.nome, tamanhosDoProduto(produto).length > 1 ? tamanho : "", opcao].filter(Boolean).join(" — ");
+        alert(lim <= 0
+            ? `Ops! "${nome}" acabou no momento.`
+            : `Ops! Só temos ${lim} de "${nome}" no momento.`);
+        return false;
+    };
+
     const adicionarAoCarrinho = (produtoId, productCard, opcoes) => {
         const produto = produtos.find((p) => p.id === produtoId);
         if (!produto) return;
@@ -1460,6 +1497,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             );
             return;
         }
+
+        if (!cabeMaisUm(produto, tamanho, opcaoInclusa)) return;
 
         if (productCard) animacaoVoarParaCarrinho(productCard);
         const itemNoCarrinho = carrinho.find((item) => item._chave === chave);
@@ -1562,6 +1601,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 );
                 return;
             }
+            if (produto && !cabeMaisUm(produto, item.tamanhoSelecionado, item.opcaoInclusaSelecionada)) return;
             item.quantidade++;
         } else if (acao === "diminuir") {
             item.quantidade--;
@@ -2446,8 +2486,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Confere o cardápio guardado com o do servidor
     _buscaTudo.then((novo) => {
         const texto = JSON.stringify(_ordenar(JSON.parse(JSON.stringify(novo))));
-        const mudou = texto !== _cardapioTexto;
-        if (mudou) _guardarCardapio(texto);
+        // Mudança só na quantidade disponível (limiteEstoque, muda a cada venda) não recarrega
+        // a página do cliente: atualiza o limite em silêncio e guarda
+        const semLimite = (t) => { try { const d = JSON.parse(t || "null"); (d?.produtos || []).forEach((p) => delete p.limiteEstoque); return JSON.stringify(d); } catch (e) { return t; } };
+        if (texto !== _cardapioTexto) _guardarCardapio(texto);
+        const mudou = semLimite(texto) !== semLimite(_cardapioTexto);
+        if (!mudou) novo.produtos.forEach((np) => { const p = produtos.find((x) => x.id === np.id); if (p) p.limiteEstoque = np.limiteEstoque; });
         // Tela já está com os dados do servidor: libera a próxima atualização automática desta aba
         // (antes a trava ficava presa e, depois da 1ª recarga, as mudanças seguintes não apareciam)
         if (!_cardapioGuardado || !mudou) return;

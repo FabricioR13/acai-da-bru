@@ -284,6 +284,15 @@
     @media (max-width: 600px) { .tam-cabecalho, .tam-linha { grid-template-columns: 1fr 84px 84px 50px 32px; } }
     .tam-cabecalho { font-size: .72rem; color: var(--muted); padding: 0 2px 4px; }
     .tam-linha { margin-bottom: 6px; }
+    .est-vinc-quebrado { color: #b26a00; font-size: .76rem; margin: 4px 0; font-weight: 600; }
+    .op-linha { display: grid; grid-template-columns: 1fr 150px 36px; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .op-linha > span { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
+    @media (max-width: 600px) { .op-linha { grid-template-columns: 1fr 118px 32px; } .op-estoque { font-size: .66rem; padding: 3px 6px; } }
+    .op-linha input { width: 100%; }
+    .op-estoque { font-size: .72rem; white-space: nowrap; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+    .op-estoque.ok { color: var(--green); border-color: var(--green); }
+    .op-estoque.zero { color: var(--red); border-color: var(--red); }
+    .op-estoque.sem { color: #b26a00; border-color: #b26a00; }
     .tam-linha input { width: 100%; }
     .tam-preco { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: .8rem; }
     #form-tamanhos-linhas .btn { padding: 6px 0; }
@@ -1579,8 +1588,11 @@
       </div>
       <div class="form-group full">
         <label>Opção inclusa (opcional) <small style="color:var(--muted)">(um campo de escolha simples incluído no preço, ex: sabor da massa, tipo de leite — deixe tudo em branco se não houver)</small></label>
-        <input type="text" id="form-opcao-inclusa-label" placeholder="Ex: Sabor da massa" style="margin-bottom:6px">
-        <textarea id="form-opcao-inclusa-opcoes" rows="3" placeholder="Uma opção por linha, ex:&#10;Tradicional&#10;Integral"></textarea>
+        <input type="text" id="form-opcao-inclusa-label" placeholder="Ex: Sabor" style="margin-bottom:6px">
+        <textarea id="form-opcao-inclusa-opcoes" hidden></textarea>
+        <div id="form-opcoes-linhas"></div>
+        <button type="button" class="btn btn-ghost btn-sm" style="margin-top:6px;align-self:flex-start" onclick="adicionarOpcaoLinha()"><i class="fa-solid fa-plus"></i> Adicionar sabor / opção</button>
+        <small style="color:var(--muted);display:block;margin-top:6px">Ao lado de cada um aparece o estoque ligado a ele. Sabor novo precisa ter o <strong>mesmo nome</strong> aqui e no item do Estoque.</small>
       </div>
       <div class="form-group full">
         <label>Complementos grátis <small style="color:var(--muted)">(o cliente escolhe até a quantidade "Grátis" do tamanho; passando disso, cada um custa o valor de "Complemento extra" das Configurações)</small></label>
@@ -3475,6 +3487,8 @@ function estoqueAoMudarEtapa(p, etapa) {
   if (etapa === "cancelado") return movimentarEstoqueDoc("pedidos", p.docId, +1, `Cancelado: pedido ${_nomePedido(p)}`);
 }
 
+// O banco devolve os campos em ordem variada: compara sempre com as chaves em ordem
+const _jsonOrdenado = (o) => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]));
 // Marca na loja o que está esgotado (produto, tamanho ou sabor), a partir do estoque
 let _syncEsgTimer = null;
 function sincronizarEsgotados() {
@@ -3492,11 +3506,25 @@ function sincronizarEsgotados() {
       const tamanhosEsgotados = tams.length > 1 ? tams.filter(t => combos.every((c, i) => c.tamanho !== t || esg[i])) : [];
       const opcoesEsgotadas = ops[0] !== "*" ? ops.filter(o => combos.every((c, i) => c.opcao !== o || esg[i])) : [];
       const tudo = esg.length && esg.every(Boolean);
-      const novo = { tamanhosEsgotados, opcoesEsgotadas };
+      // Quanto dá para vender de cada combinação (tamanho|sabor), pelo item do estoque que acaba primeiro.
+      // A loja usa isso para não deixar pedir mais do que tem. Acima de 50 não limita (não muda à toa).
+      const limiteEstoque = {};
+      combos.forEach(c => {
+        let min = Infinity;
+        ligados.forEach(e => _vinculosDe(e).forEach(v => {
+          if (v.produto !== p.docId) return;
+          if (!(v.tamanho === "*" || c.tamanho === "*" || _normNome(v.tamanho) === _normNome(c.tamanho))) return;
+          if (!(v.opcao === "*" || c.opcao === "*" || _normNome(v.opcao) === _normNome(c.opcao))) return;
+          min = Math.min(min, Math.floor((Number(e.quantidade) || 0) / (Number(v.qtd) || 1) + 1e-9));
+        }));
+        if (min < 50) limiteEstoque[`${c.tamanho}|${c.opcao}`] = Math.max(0, min);
+      });
+      const novo = { tamanhosEsgotados, opcoesEsgotadas, limiteEstoque };
       if (tudo) { novo.estoque = 0; novo.esgotadoAuto = true; }
       else if (p.esgotadoAuto) { novo.estoque = null; novo.esgotadoAuto = false; }
       const igual = JSON.stringify(p.tamanhosEsgotados || []) === JSON.stringify(tamanhosEsgotados) &&
         JSON.stringify(p.opcoesEsgotadas || []) === JSON.stringify(opcoesEsgotadas) &&
+        _jsonOrdenado(p.limiteEstoque || {}) === _jsonOrdenado(limiteEstoque) &&
         (novo.estoque === undefined || p.estoque === novo.estoque);
       if (igual) continue;
       try { await db.collection("produtos").doc(p.docId).update(novo); Object.assign(p, novo); }
@@ -3511,6 +3539,22 @@ function filtrarEstoque(f) {
   _filtroEst = f;
   document.querySelectorAll("[data-est-filtro]").forEach(b => b.classList.toggle("ativo", b.dataset.estFiltro === f));
   renderEstoque();
+}
+// Ligações quebradas: o item aponta para produto/sabor/tamanho que não existe mais no produto
+function _vinculosQuebrados(e) {
+  if (e.porMl) return [];
+  const avisos = [];
+  (e.vinculos || []).forEach(v => {
+    const p = todosProdutos.find(x => x.docId === v.produto);
+    if (!p) { avisos.push("ligado a um produto que foi apagado"); return; }
+    const ops = (p.opcaoInclusa && p.opcaoInclusa.opcoes) || [];
+    if (v.opcao && v.opcao !== "*" && !ops.some(o => _normNome(o) === _normNome(v.opcao)))
+      avisos.push(`ligado ao sabor "${v.opcao}", que não está cadastrado no ${p.nome}`);
+    const tams = (p.tamanhos || []).map(t => t.nome);
+    if (v.tamanho && v.tamanho !== "*" && tams.length > 1 && !tams.some(t => _normNome(t) === _normNome(v.tamanho)))
+      avisos.push(`ligado ao tamanho "${v.tamanho}", que não existe mais no ${p.nome}`);
+  });
+  return [...new Set(avisos)];
 }
 function _resumoVinculos(e) {
   if (e.porMl && _unPorMl(e.unidade)) return `Baixa sozinho pelos ml de cada açaí vendido (${_vinculosDe(e).length} tamanhos)`;
@@ -3554,6 +3598,7 @@ function renderEstoque() {
       <div class="est-topo"><strong>${_escAttr(e.nome)}</strong>${pill}</div>
       <div class="est-qtd">${_estTemQtd(e) ? `<span>${_fmtQtd(e.quantidade)}</span> ${_escAttr(_plUn(e.quantidade, e.unidade))}${e.porMl && _unPorMl(e.unidade) === 1000 ? ` <small>≈ ${_fmtQtd(Number(e.quantidade) * 1000)} ml</small>` : ""}` : `<button class="btn btn-ghost btn-sm" onclick="abrirItemEstoque('${e.docId}', true)">Informar quantidade</button>`}
         ${Number(e.minimo) ? `<small>mínimo ${_fmtQtd(e.minimo)}</small>` : ""}</div>
+      ${_vinculosQuebrados(e).map(a => `<p class="est-vinc-quebrado"><i class="fa-solid fa-triangle-exclamation"></i> ${_escAttr(a)} — abra o produto e cadastre com o mesmo nome, ou ajuste aqui.</p>`).join("")}
       <p class="est-vinc">${_escAttr(_resumoVinculos(e))}${e.ingrediente ? `${_vinculosDe(e).length ? " · " : ""}Zerou → tira <strong>${_escAttr(e.ingrediente)}</strong> da loja` : ""}</p>
       <div class="est-acoes">
         <button class="btn btn-primary btn-sm" onclick="abrirReposicao('${e.docId}')"><i class="fa-solid fa-truck-ramp-box"></i> Repor</button>
@@ -5112,6 +5157,39 @@ function removerTamanhoLinha(btn) {
   if (cont.children.length <= 1) { toast("O produto precisa de pelo menos um preço.", "err"); return; }
   btn.closest(".tam-linha").remove();
 }
+// ── SABORES / OPÇÕES em linhas (no lugar do campo "uma por linha") ──────────
+// O textarea escondido continua guardando a lista; as linhas só mostram e editam.
+function _estoqueDaOpcao(op) {
+  const docId = document.getElementById("form-id").value;
+  if (!docId || !op || !Array.isArray(_estoque) || !_estoque.length) return "";
+  const itens = _estoque.filter(e => (e.vinculos || []).some(v => v.produto === docId && _normNome(v.opcao) === _normNome(op)));
+  if (!itens.length) return `<span class="op-estoque sem" title="Nenhum item do Estoque está ligado a este sabor: ele nunca esgota sozinho e não limita a quantidade">⚠ sem item no estoque</span>`;
+  return itens.map(e => {
+    const q = Number(e.quantidade) || 0;
+    return `<span class="op-estoque ${q > 0 ? "ok" : "zero"}" title="${_escAttr(e.nome)}">${q > 0 ? `${_fmtQtd(q)} no estoque` : "esgotado"}</span>`;
+  }).join(" ");
+}
+function opcaoLinhaHtml(op) {
+  return `<div class="op-linha">
+    <input class="op-nome" placeholder="Ex: Flocos" value="${_escAttr(op || "")}" maxlength="40" aria-label="Sabor / opção" onchange="this.nextElementSibling.innerHTML = _estoqueDaOpcao(this.value.trim())">
+    <span>${_estoqueDaOpcao(op)}</span>
+    <button type="button" class="btn btn-danger btn-sm" title="Remover" onclick="this.closest('.op-linha').remove()"><i class="fa-solid fa-xmark"></i></button>
+  </div>`;
+}
+function renderOpcoesLinhas() {
+  const lista = parseListaLinhas(document.getElementById("form-opcao-inclusa-opcoes").value);
+  document.getElementById("form-opcoes-linhas").innerHTML = lista.map(opcaoLinhaHtml).join("");
+}
+function adicionarOpcaoLinha() {
+  const cont = document.getElementById("form-opcoes-linhas");
+  cont.insertAdjacentHTML("beforeend", opcaoLinhaHtml(""));
+  cont.lastElementChild.querySelector(".op-nome").focus();
+}
+function _coletarOpcoesLinhas() {
+  const nomes = [...document.querySelectorAll("#form-opcoes-linhas .op-nome")].map(i => i.value.trim()).filter(Boolean);
+  document.getElementById("form-opcao-inclusa-opcoes").value = [...new Set(nomes)].join("\n");
+}
+
 // ── COMBO: tamanho de cada açaí escolhido numa lista (o nome do tamanho é montado sozinho)
 const COMBO_TAMANHOS_PADRAO = ["250ml", "300ml", "400ml", "500ml", "700ml", "1L"];
 function _comboOpcoesTamanho() {
@@ -5336,6 +5414,7 @@ function duplicarProduto(docId) {
   document.getElementById("form-codigo").value = "";
   const proximoId = todosProdutos.length ? Math.max(...todosProdutos.map(x => Number(x.id) || 0)) + 1 : 1;
   document.getElementById("form-codigo").placeholder = `Ex: AC01 (em branco = código automático #${proximoId})`;
+  renderOpcoesLinhas();
   // A cópia nasce desligada para não aparecer na loja antes de ser revisada
   document.getElementById("form-ativo").checked = false;
   document.getElementById("form-selo").value = ""; renderCombinaCom("", []); _preencherApos("", null);
@@ -5357,6 +5436,7 @@ function abrirModalCriar() {
   renderTamanhosLinhas([]);
   document.getElementById("form-opcao-inclusa-label").value  = "";
   document.getElementById("form-opcao-inclusa-opcoes").value = "";
+  renderOpcoesLinhas();
   // Produto novo já vem usando as listas da loja (quando existem) — é o caso do dia a dia
   preencherListasProduto({ usaComplementosLoja: true, usaAdicionaisLoja: true });
   document.getElementById("form-disponibilidade").value = "pronta";
@@ -5388,6 +5468,7 @@ function abrirModalEditar(docId) {
   renderTamanhosLinhas((Array.isArray(p.tamanhos) && p.tamanhos.length) ? p.tamanhos : [{ nome: "", preco: p.preco || 0, complementosGratis: 0 }]);
   document.getElementById("form-opcao-inclusa-label").value  = (p.opcaoInclusa && p.opcaoInclusa.label) || "";
   document.getElementById("form-opcao-inclusa-opcoes").value = (p.opcaoInclusa && Array.isArray(p.opcaoInclusa.opcoes)) ? p.opcaoInclusa.opcoes.join("\n") : "";
+  renderOpcoesLinhas();
   preencherListasProduto(p);
   document.getElementById("form-disponibilidade").value = p.disponibilidade || "pronta";
   document.getElementById("form-prazo").value        = p.prazoDias || "";
@@ -5419,6 +5500,7 @@ async function salvarProduto() {
   if (combo && !(combo.tamanhos[0].preco > 0)) { toast("Coloque o preço do combo.", "err"); return; }
   const tamanhos  = combo ? combo.tamanhos : lerTamanhosLinhas();
   const opcaoInclusaLabel  = document.getElementById("form-opcao-inclusa-label").value.trim();
+  _coletarOpcoesLinhas();
   const opcaoInclusaOpcoes = parseListaLinhas(document.getElementById("form-opcao-inclusa-opcoes").value);
   let opcaoInclusa = (opcaoInclusaLabel && opcaoInclusaOpcoes.length) ? { label: opcaoInclusaLabel, opcoes: opcaoInclusaOpcoes } : null;
   // Mantém a foto ligada a cada opção (ex: foto de cada sabor), seguindo o nome da opção
