@@ -2442,7 +2442,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             const google = String(configLoja.googleReviewUrl || CONFIG_PADRAO.googleReviewUrl || "").trim();
             const botaoGoogle = /^https:\/\//.test(google) ? `
                 <a class="btn-google-review" href="${google.replace(/"/g, "")}" target="_blank" rel="noopener">
-                    <i class="fa-brands fa-google" aria-hidden="true"></i> Já provou? Avalie a gente no Google ⭐
+                    <i class="fa-brands fa-google" aria-hidden="true"></i><span>Já provou? Avalie a gente no Google&nbsp;⭐</span>
                 </a>` : "";
             if (!lista.length && !botaoGoogle) return;
             const esc = (t) => String(t || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
