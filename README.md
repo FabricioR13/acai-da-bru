@@ -16,6 +16,7 @@ Catálogo online com pedido pelo WhatsApp para o **Açaí da Bru** — desenvolv
 - **Pedidos** — pedidos do site ao vivo (som + contador), etapas Recebido → Em preparo → Saiu para entrega → Entregue, aviso ao cliente pelo WhatsApp em cada etapa, marcar como pago.
 - **Painel** — vendas, despesas, lucro do mês (caixa), lucro nas vendas (custo × preço), ticket médio, comparação com o mês anterior, mais vendidos e margem do cardápio. Botão **Relatório do mês (PDF)** com comentários automáticos.
 - **Entradas e saídas** — despesas e outras entradas lançadas à mão; vendas do PDV e pedidos pagos entram sozinhos; exportação para planilha (CSV).
+  - Guia **Transporte escolar** (renda à parte da Bru): ganhos (mensalidades, viagens extras) e custos do carro (combustível, manutenção, desgaste…), com "Sobrou no transporte" e "Renda total da Bru" (açaí + transporte). Fica na coleção `caixa` com `area: "transporte"` e **não entra** no lucro do açaí, no Painel nem no Relatório.
 - **Avaliações** — link de avaliação vai na mensagem de "Entregue" (`avaliar.html`, uma avaliação por pedido); a dona aprova quais aparecem na loja.
 - **Ingredientes** — lista única de complementos e adicionais (preço, custo, liga/desliga).
 - **Estoque** — itens separados por grupo (Copos e tampas, Açaí, Mantimentos, Sorvetes, Bebidas). Botão **Lista da loja** confere o estoque com todos os itens que a Bru trabalha (`estoque-loja.js`), sem perder quantidade nem histórico. Mantimento ligado a um ingrediente: zerou (botão **Acabou**) → o ingrediente sai da loja; repôs → volta sozinho.

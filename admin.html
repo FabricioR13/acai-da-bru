@@ -642,6 +642,18 @@
     .barra-h-valor { text-align: right; font-weight: 700; }
     .barra-h-valor small { color: var(--muted); font-weight: 400; margin-left: 4px; }
     @media (max-width: 600px) { .barra-h { grid-template-columns: 1fr; gap: 3px; } .barra-h-valor { text-align: left; } }
+    .barra-h-trilho.verde span { background: var(--green); }
+    /* Chave Açaí | Transporte escolar (aba Entradas e saídas) */
+    .area-chave { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 4px; gap: 4px; margin-bottom: 14px; max-width: 100%; }
+    .area-btn { border: none; background: none; color: var(--muted); padding: 9px 16px; border-radius: 999px; font-size: .88rem; font-weight: 600; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+    .area-btn.ativo[data-area=acai] { background: #3a1030; color: #e58bd0; }
+    .area-btn.ativo[data-area=transporte] { background: #332500; color: #ffb300; }
+    :root[data-tema="claro"] .area-btn.ativo[data-area=acai] { background: #f7e1f1; color: #8a2a72; }
+    :root[data-tema="claro"] .area-btn.ativo[data-area=transporte] { background: #fff1d1; color: #8a5200; }
+    .nota-area { background: var(--surface); border: 1px dashed var(--border); border-radius: 10px; padding: 10px 14px; font-size: .8rem; color: var(--muted); margin-bottom: 16px; }
+    .nota-area i { color: #ffb300; margin-right: 6px; }
+    #caixa-card-hoje.renda { border-color: var(--gold); }
+    .renda-partes { font-size: .74rem; color: var(--muted); margin-top: 6px; line-height: 1.5; }
     .chart-bar.is-sel { fill: var(--gold) !important; filter: drop-shadow(0 0 6px rgba(240,192,64,.6)); }
     .hora-dica { font-size: .75rem; color: var(--muted); margin: 4px 0 8px; text-align: center; }
     .hora-pedidos { border-top: 1px solid var(--border); margin-top: 8px; padding: 12px 0 8px; display: flex; flex-direction: column; gap: 8px; }
@@ -888,7 +900,7 @@
       <div class="disp-topo">
         <div>
           <h2 style="font-size:1.1rem;margin-bottom:4px">Entradas e saídas</h2>
-          <p style="color:var(--muted);font-size:.8rem">Vendas do PDV e pedidos (site, WhatsApp e balcão) <strong>marcados como pagos</strong> entram sozinhos. Aqui você lança as despesas e outras entradas.</p>
+          <p style="color:var(--muted);font-size:.8rem" id="caixa-subtitulo">Vendas do PDV e pedidos (site, WhatsApp e balcão) <strong>marcados como pagos</strong> entram sozinhos. Aqui você lança as despesas e outras entradas.</p>
         </div>
         <div class="ped-controles">
           <input type="month" id="caixa-mes" onchange="carregarCaixa()" aria-label="Mês do caixa">
@@ -897,18 +909,23 @@
           <button class="btn btn-ghost btn-sm" onclick="exportarCaixaCSV()"><i class="fa-solid fa-file-csv"></i> Exportar planilha</button>
         </div>
       </div>
+      <div class="area-chave" role="tablist" aria-label="Açaí ou transporte escolar">
+        <button type="button" class="area-btn ativo" data-area="acai" onclick="mudarAreaCaixa('acai')"><i class="fa-solid fa-ice-cream"></i> Açaí</button>
+        <button type="button" class="area-btn" data-area="transporte" onclick="mudarAreaCaixa('transporte')"><i class="fa-solid fa-van-shuttle"></i> Transporte escolar</button>
+      </div>
+      <div class="nota-area" id="caixa-nota-transp" hidden><i class="fa-solid fa-van-shuttle"></i>Lance cada mensalidade quando o pai ou a mãe pagar, e a gasolina sempre que abastecer. Em "Desgaste do carro (reserva)" você separa um valor por mês para pneus, revisão e imprevistos. Nada daqui entra no lucro do açaí.</div>
       <div class="stats-row">
-        <div class="stat-card"><div class="num" id="caixa-entradas" style="color:var(--green)">–</div><div class="lbl">Entradas no mês</div></div>
-        <div class="stat-card"><div class="num" id="caixa-saidas" style="color:var(--red)">–</div><div class="lbl">Saídas no mês</div><div class="lbl" id="caixa-saidas-estoque" hidden style="font-size:.72rem;margin-top:4px" title="Custo do que saiu do estoque sem ser venda (aba Estoque → Parcerias e perdas). Não soma nas saídas, porque a compra desses itens já foi lançada como despesa."></div></div>
-        <div class="stat-card"><div class="num" id="caixa-saldo">–</div><div class="lbl">Saldo do mês</div></div>
-        <div class="stat-card"><div class="num" id="caixa-hoje">–</div><div class="lbl">Saldo de hoje</div></div>
+        <div class="stat-card"><div class="num" id="caixa-entradas" style="color:var(--green)">–</div><div class="lbl" id="caixa-lbl-entradas">Entradas no mês</div><div class="lbl" id="caixa-sub-entradas" hidden style="font-size:.72rem;margin-top:4px"></div></div>
+        <div class="stat-card"><div class="num" id="caixa-saidas" style="color:var(--red)">–</div><div class="lbl" id="caixa-lbl-saidas">Saídas no mês</div><div class="lbl" id="caixa-sub-saidas" hidden style="font-size:.72rem;margin-top:4px"></div><div class="lbl" id="caixa-saidas-estoque" hidden style="font-size:.72rem;margin-top:4px" title="Custo do que saiu do estoque sem ser venda (aba Estoque → Parcerias e perdas). Não soma nas saídas, porque a compra desses itens já foi lançada como despesa."></div></div>
+        <div class="stat-card"><div class="num" id="caixa-saldo">–</div><div class="lbl" id="caixa-lbl-saldo">Saldo do mês</div></div>
+        <div class="stat-card" id="caixa-card-hoje"><div class="num" id="caixa-hoje">–</div><div class="lbl" id="caixa-lbl-hoje">Saldo de hoje</div><div class="renda-partes" id="caixa-renda-partes" hidden></div></div>
       </div>
 
       <div class="chart-card caixa-form">
-        <h3><i class="fa-solid fa-plus"></i> Novo lançamento</h3>
+        <h3><i class="fa-solid fa-plus"></i> <span id="caixa-form-titulo">Novo lançamento</span></h3>
         <div class="caixa-tipo">
-          <button type="button" class="caixa-tipo-btn ativo" data-tipo="saida" onclick="escolherTipoLanc('saida')"><i class="fa-solid fa-arrow-down"></i> Saída (despesa)</button>
-          <button type="button" class="caixa-tipo-btn" data-tipo="entrada" onclick="escolherTipoLanc('entrada')"><i class="fa-solid fa-arrow-up"></i> Entrada</button>
+          <button type="button" class="caixa-tipo-btn ativo" data-tipo="saida" onclick="escolherTipoLanc('saida')"><i class="fa-solid fa-arrow-down"></i> <span id="caixa-lbl-btn-saida">Saída (despesa)</span></button>
+          <button type="button" class="caixa-tipo-btn" data-tipo="entrada" onclick="escolherTipoLanc('entrada')"><i class="fa-solid fa-arrow-up"></i> <span id="caixa-lbl-btn-entrada">Entrada</span></button>
         </div>
         <div class="caixa-campos">
           <label>Categoria<select id="lanc-categoria"></select></label>
@@ -921,8 +938,12 @@
       </div>
 
       <div class="chart-card">
-        <h3><i class="fa-solid fa-chart-pie"></i> Para onde foi o dinheiro <small style="color:var(--muted);font-weight:400">(saídas por categoria no mês)</small></h3>
+        <h3><i class="fa-solid fa-chart-pie"></i> <span id="caixa-titulo-cat">Para onde foi o dinheiro <small style="color:var(--muted);font-weight:400">(saídas por categoria no mês)</small></span></h3>
         <div id="caixa-despesas-cat"></div>
+      </div>
+      <div class="chart-card" id="caixa-card-ganhos" hidden>
+        <h3><i class="fa-solid fa-arrow-up"></i> De onde veio <small style="color:var(--muted);font-weight:400">(ganhos do transporte no mês)</small></h3>
+        <div id="caixa-ganhos-cat"></div>
       </div>
 
       <div class="ped-filtros" id="caixa-filtros"></div>
@@ -2713,6 +2734,12 @@ const CAIXA_CAT_SAIDA = [
   "Entregador / combustível", "Aluguel", "Energia, água e gás", "Funcionários",
   "Impostos e taxas", "Taxas de cartão / maquininha", "Marketing", "Manutenção e equipamentos", "Retirada da dona (pró-labore)", "Outras saídas",
 ];
+// Transporte escolar da Bru: renda à parte, lançada na mesma coleção "caixa" com area: "transporte".
+// Fica FORA do açaí (Painel, Relatório, lucro e "Para onde foi o dinheiro").
+const CAIXA_CAT_TRANSP_ENTRADA = ["Mensalidade de aluno", "Viagem extra / avulsa", "Outras entradas"];
+const CAIXA_CAT_TRANSP_SAIDA = ["Combustível", "Manutenção e revisão", "Pneus", "Desgaste do carro (reserva)", "Seguro / IPVA / licenciamento", "Lavagem", "Outros custos"];
+let _areaCaixa = "acai";
+let _caixaManualTransp = [], _lancTransp = [];
 let _caixaManual = [], _caixaVendas = [], _caixaPedidos = [], _lancamentosCaixa = [];
 let _filtroCaixa = "todos";
 let _tipoLanc = "saida";
@@ -2723,8 +2750,37 @@ const _chaveDia = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 function escolherTipoLanc(tipo) {
   _tipoLanc = tipo;
   document.querySelectorAll(".caixa-tipo-btn").forEach(b => b.classList.toggle("ativo", b.dataset.tipo === tipo));
-  document.getElementById("lanc-categoria").innerHTML = (tipo === "saida" ? CAIXA_CAT_SAIDA : CAIXA_CAT_ENTRADA).map(c => `<option>${c}</option>`).join("");
-  document.getElementById("lanc-descricao").placeholder = tipo === "saida" ? "Ex: 10 kg de polpa — Fornecedor X" : "Ex: Encomenda para festa";
+  const T = _areaCaixa === "transporte";
+  const cats = T ? (tipo === "saida" ? CAIXA_CAT_TRANSP_SAIDA : CAIXA_CAT_TRANSP_ENTRADA) : (tipo === "saida" ? CAIXA_CAT_SAIDA : CAIXA_CAT_ENTRADA);
+  document.getElementById("lanc-categoria").innerHTML = cats.map(c => `<option>${c}</option>`).join("");
+  document.getElementById("lanc-descricao").placeholder = T
+    ? (tipo === "saida" ? "Ex: Tanque cheio — posto do centro" : "Ex: Mensalidade — Lucas (manhã)")
+    : (tipo === "saida" ? "Ex: 10 kg de polpa — Fornecedor X" : "Ex: Encomenda para festa");
+}
+
+// Troca entre o caixa do açaí e o do transporte escolar (mesma tela, números separados)
+function mudarAreaCaixa(area) {
+  _areaCaixa = area;
+  _filtroCaixa = "todos";
+  const T = area === "transporte";
+  document.querySelectorAll(".area-btn").forEach(b => b.classList.toggle("ativo", b.dataset.area === area));
+  document.getElementById("caixa-subtitulo").innerHTML = T
+    ? "Ganhos e custos do <strong>transporte escolar</strong>. Ficam separados do açaí: não entram no lucro da loja nem no relatório."
+    : "Vendas do PDV e pedidos (site, WhatsApp e balcão) <strong>marcados como pagos</strong> entram sozinhos. Aqui você lança as despesas e outras entradas.";
+  document.getElementById("caixa-nota-transp").hidden = !T;
+  document.getElementById("caixa-form-titulo").textContent = T ? "Novo lançamento do transporte" : "Novo lançamento";
+  document.getElementById("caixa-lbl-btn-saida").textContent = T ? "Custo (gasolina, carro…)" : "Saída (despesa)";
+  document.getElementById("caixa-lbl-btn-entrada").textContent = T ? "Ganho (entrada)" : "Entrada";
+  document.getElementById("caixa-lbl-entradas").textContent = T ? "Ganhos no mês" : "Entradas no mês";
+  document.getElementById("caixa-lbl-saidas").textContent = T ? "Custos no mês" : "Saídas no mês";
+  document.getElementById("caixa-lbl-saldo").textContent = T ? "Sobrou no transporte" : "Saldo do mês";
+  document.getElementById("caixa-lbl-hoje").textContent = T ? "Renda total da Bru no mês" : "Saldo de hoje";
+  document.getElementById("caixa-titulo-cat").innerHTML = T
+    ? 'Para onde foi <small style="color:var(--muted);font-weight:400">(custos do carro no mês)</small>'
+    : 'Para onde foi o dinheiro <small style="color:var(--muted);font-weight:400">(saídas por categoria no mês)</small>';
+  document.getElementById("caixa-card-ganhos").hidden = !T;
+  escolherTipoLanc(T ? "entrada" : "saida");
+  renderCaixa();
 }
 
 // Carrega o mês: lançamentos manuais + vendas do PDV + pedidos pagos do site
@@ -2795,14 +2851,19 @@ async function _lerCaixaMes(mesStr) {
     if (x.tipo === "parceria") { estoqueSaidas.parcN++; estoqueSaidas.parcCusto += Number(x.custo || 0); estoqueSaidas.parcVenda += Number(x.venda || 0); }
     else { estoqueSaidas.perdaN++; estoqueSaidas.perdaCusto += Number(x.custo || 0); }
   });
-  const manual = m.docs.map(d => ({ docId: d.id, ...d.data() }));
+  // Lançamentos do transporte escolar ficam de fora de tudo do açaí (lucro, painel, relatório)
+  const todosManuais = m.docs.map(d => ({ docId: d.id, ...d.data() }));
+  const manual = todosManuais.filter(l => l.area !== "transporte");
+  const manualTransp = todosManuais.filter(l => l.area === "transporte");
+  const lancTransp = manualTransp.map(l => ({ id: "t:" + l.docId, docId: l.docId, origem: "manual", tipo: l.tipo, categoria: l.categoria, descricao: l.descricao || "", forma: l.forma || "", valor: Number(l.valor || 0), data: _dataDe(l.data) }))
+    .filter(l => l.data).sort((a, b) => b.data - a.data);
   const vendas = v.docs.map(d => ({ docId: d.id, ...d.data() }));
   const pedidos = p.docs.map(d => ({ docId: d.id, ...d.data() }));
   const lanc = [];
   manual.forEach(l => lanc.push({ id: "m:" + l.docId, docId: l.docId, origem: "manual", tipo: l.tipo, categoria: l.categoria, descricao: l.descricao || "", forma: l.forma || "", valor: Number(l.valor || 0), data: _dataDe(l.data) }));
   vendas.forEach(vd => lanc.push({ id: "v:" + vd.docId, origem: "pdv", tipo: "entrada", categoria: "Venda no balcão", descricao: `Balcão${vd.cliente ? " — " + vd.cliente : ""} (${(vd.itens || []).reduce((s, i) => s + (i.qtd || 0), 0)} itens)`, forma: vd.pagamento || "", valor: Number(vd.total || 0), data: _dataDe(vd.criadoEm) }));
   pedidos.filter(pd => pd.pago && pd.status !== "cancelado").forEach(pd => lanc.push({ id: "p:" + pd.docId, origem: "site", tipo: "entrada", categoria: pd.origem === "whatsapp" ? "Venda pelo WhatsApp" : pd.origem === "balcao" ? "Venda no balcão" : "Venda pelo site", descricao: `Pedido ${pd.numero ? "Nº " + pd.numero : "#" + (pd.codigo || pd.docId.slice(0, 6))} — ${pd.cliente || ""}`, forma: pd.pagamento || "", valor: Number(pd.total || 0), data: _dataDe(pd.pagoEm) || _dataDe(pd.criadoEm) }));
-  return { manual, vendas, pedidos, estoqueSaidas, lanc: lanc.filter(l => l.data).sort((a, b) => b.data - a.data) };
+  return { manual, manualTransp, lancTransp, vendas, pedidos, estoqueSaidas, lanc: lanc.filter(l => l.data).sort((a, b) => b.data - a.data) };
 }
 
 async function carregarCaixa() {
@@ -2812,6 +2873,7 @@ async function carregarCaixa() {
   if (!document.getElementById("lanc-categoria").options.length) escolherTipoLanc(_tipoLanc);
   try {
     const r = await carregarCaixaMes(campo.value);
+    _caixaManualTransp = r.manualTransp || []; _lancTransp = r.lancTransp || [];
     _caixaManual = r.manual; _caixaVendas = r.vendas; _caixaPedidos = r.pedidos; _lancamentosCaixa = r.lanc; _caixaEstoqueSaidas = r.estoqueSaidas;
     renderCaixa();
     const h = document.getElementById("caixa-atualizado"); if (h) h.textContent = `Atualizado às ${_horaCacheMes(campo.value)}`;
@@ -2821,7 +2883,8 @@ async function carregarCaixa() {
 }
 
 function renderCaixa() {
-  const L = _lancamentosCaixa;
+  const T = _areaCaixa === "transporte";
+  const L = T ? _lancTransp : _lancamentosCaixa;
   const soma = (arr) => arr.reduce((s, l) => s + l.valor, 0);
   const ent = soma(L.filter(l => l.tipo === "entrada")), sai = soma(L.filter(l => l.tipo === "saida"));
   const hojeK = _hojeISO();
@@ -2831,8 +2894,36 @@ function renderCaixa() {
   document.getElementById("caixa-saidas").textContent = _brl(sai);
   const saldoEl = document.getElementById("caixa-saldo");
   saldoEl.textContent = _brl(ent - sai); saldoEl.style.color = ent - sai >= 0 ? "var(--green)" : "var(--red)";
-  document.getElementById("caixa-hoje").textContent = _brl(saldoHoje);
-  const elEst = document.getElementById("caixa-saidas-estoque"), txtEst = _textoSaidasEstoque(_caixaEstoqueSaidas);
+  // Transporte: 4º cartão vira "Renda total da Bru" (açaí + transporte); açaí: saldo de hoje
+  const subEnt = document.getElementById("caixa-sub-entradas"), subSai = document.getElementById("caixa-sub-saidas");
+  const partes = document.getElementById("caixa-renda-partes"), cardHoje = document.getElementById("caixa-card-hoje");
+  if (T) {
+    const A = _lancamentosCaixa;
+    const saldoAcai = soma(A.filter(l => l.tipo === "entrada")) - soma(A.filter(l => l.tipo === "saida"));
+    const nMens = L.filter(l => l.tipo === "entrada" && l.categoria === "Mensalidade de aluno").length;
+    const comb = soma(L.filter(l => l.categoria === "Combustível"));
+    subEnt.hidden = false; subEnt.textContent = `${nMens} mensalidade${nMens === 1 ? "" : "s"} recebida${nMens === 1 ? "" : "s"}`;
+    subSai.hidden = !comb; subSai.textContent = comb ? `${_brl(comb)} em combustível` : "";
+    const hojeEl = document.getElementById("caixa-hoje");
+    hojeEl.textContent = _brl(saldoAcai + ent - sai); hojeEl.style.color = "";
+    partes.hidden = false; cardHoje.classList.add("renda");
+    partes.innerHTML = `<i class="fa-solid fa-ice-cream"></i> Açaí: ${_brl(saldoAcai)}<br><i class="fa-solid fa-van-shuttle"></i> Transporte: ${_brl(ent - sai)}`;
+  } else {
+    subEnt.hidden = true; subSai.hidden = true; partes.hidden = true; cardHoje.classList.remove("renda");
+    document.getElementById("caixa-hoje").textContent = _brl(saldoHoje);
+  }
+  // Ganhos do transporte por categoria
+  if (T) {
+    const porEnt = {};
+    L.filter(l => l.tipo === "entrada").forEach(l => { porEnt[l.categoria] = (porEnt[l.categoria] || 0) + l.valor; });
+    const ce = Object.entries(porEnt).sort((a, b) => b[1] - a[1]), maiorE = ce.length ? ce[0][1] : 0;
+    document.getElementById("caixa-ganhos-cat").innerHTML = ce.length ? ce.map(([c, v]) => `
+    <div class="barra-h"><span class="barra-h-nome">${_escAttr(c)}</span>
+      <span class="barra-h-trilho verde"><span style="width:${Math.max(2, v / maiorE * 100).toFixed(1)}%"></span></span>
+      <span class="barra-h-valor">${_brl(v)} <small>${Math.round(v / ent * 100)}%</small></span></div>`).join("")
+      : `<p class="ingr-vazio">Nenhum ganho lançado neste mês.</p>`;
+  }
+  const elEst = document.getElementById("caixa-saidas-estoque"), txtEst = T ? "" : _textoSaidasEstoque(_caixaEstoqueSaidas);
   const es = _caixaEstoqueSaidas || {};
   elEst.hidden = !txtEst;
   elEst.innerHTML = txtEst ? [es.perdaN ? `Perdas: ${_brl(es.perdaCusto)}` : "", es.parcN ? `Parcerias: ${_brl(es.parcCusto)}` : ""].filter(Boolean).join("<br>") : "";
@@ -2846,9 +2937,9 @@ function renderCaixa() {
     <div class="barra-h"><span class="barra-h-nome">${_escAttr(c)}</span>
       <span class="barra-h-trilho"><span style="width:${Math.max(2, v / maior * 100).toFixed(1)}%"></span></span>
       <span class="barra-h-valor">${_brl(v)} <small>${Math.round(v / sai * 100)}%</small></span></div>`).join("")
-    : `<p class="ingr-vazio">Nenhuma saída lançada neste mês.</p>`;
+    : `<p class="ingr-vazio">${T ? "Nenhum custo lançado neste mês." : "Nenhuma saída lançada neste mês."}</p>`;
 
-  const filtros = [["todos", "Tudo"], ["entrada", "Entradas"], ["saida", "Saídas"], ["manual", "Lançados à mão"]];
+  const filtros = T ? [["todos", "Tudo"], ["entrada", "Ganhos"], ["saida", "Custos"]] : [["todos", "Tudo"], ["entrada", "Entradas"], ["saida", "Saídas"], ["manual", "Lançados à mão"]];
   const conta = { todos: L.length, entrada: L.filter(l => l.tipo === "entrada").length, saida: L.filter(l => l.tipo === "saida").length, manual: L.filter(l => l.origem === "manual").length };
   document.getElementById("caixa-filtros").innerHTML = filtros.map(([id, nome]) => `<button class="ped-filtro${_filtroCaixa === id ? " ativo" : ""}" onclick="_filtroCaixa='${id}';renderCaixa()">${nome} <span>${conta[id]}</span></button>`).join("");
 
@@ -2858,7 +2949,7 @@ function renderCaixa() {
   const origemTag = { pdv: "automático (PDV)", site: "automático (pedido pago)", manual: "" };
   tbody.innerHTML = lista.map(l => `<tr>
     <td>${l.data.toLocaleDateString("pt-BR")} <small style="color:var(--muted)">${l.data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</small></td>
-    <td>${l.tipo === "entrada" ? '<span class="badge badge-ativo">Entrada</span>' : '<span class="badge badge-inativo">Saída</span>'}</td>
+    <td>${l.tipo === "entrada" ? `<span class="badge badge-ativo">${T ? "Ganho" : "Entrada"}</span>` : `<span class="badge badge-inativo">${T ? "Custo" : "Saída"}</span>`}</td>
     <td>${_escAttr(l.categoria)}${origemTag[l.origem] ? `<br><small style="color:var(--muted)">${origemTag[l.origem]}</small>` : ""}</td>
     <td>${_escAttr(l.descricao)}</td>
     <td>${_escAttr(l.forma)}</td>
@@ -2879,13 +2970,14 @@ async function salvarLancamento() {
   try {
     _invalidarMes(); await db.collection("caixa").add({
       tipo: _tipoLanc,
+      ...(_areaCaixa === "transporte" ? { area: "transporte" } : {}),
       categoria: document.getElementById("lanc-categoria").value,
       descricao, valor,
       forma: document.getElementById("lanc-forma").value,
       data: firebase.firestore.Timestamp.fromDate(data),
       criadoEm: firebase.firestore.FieldValue.serverTimestamp(),
     });
-    toast(`${_tipoLanc === "saida" ? "Saída" : "Entrada"} de ${_brl(valor)} lançada`, "ok");
+    toast(_areaCaixa === "transporte" ? `${_tipoLanc === "saida" ? "Custo" : "Ganho"} de ${_brl(valor)} lançado no transporte` : `${_tipoLanc === "saida" ? "Saída" : "Entrada"} de ${_brl(valor)} lançada`, "ok");
     document.getElementById("lanc-valor").value = "";
     document.getElementById("lanc-descricao").value = "";
     const mesLanc = dataStr.slice(0, 7);
@@ -2895,7 +2987,7 @@ async function salvarLancamento() {
 }
 
 function excluirLancamento(docId) {
-  const l = _caixaManual.find(x => x.docId === docId);
+  const l = _caixaManual.find(x => x.docId === docId) || _caixaManualTransp.find(x => x.docId === docId);
   document.getElementById("confirm-msg").textContent = `Excluir o lançamento "${l?.descricao || l?.categoria || ""}" de ${_brl(l?.valor)}?`;
   document.getElementById("confirm-ok-btn").onclick = async () => {
     try { _invalidarMes(); await db.collection("caixa").doc(docId).delete(); toast("Lançamento excluído.", "ok"); fecharModal("confirm-modal"); await carregarCaixa(); }
@@ -2907,15 +2999,16 @@ function excluirLancamento(docId) {
 // Planilha (abre no Excel / Google Planilhas): separador ";" e vírgula decimal, padrão Brasil
 function exportarCaixaCSV() {
   const linhas = [["Data", "Hora", "Tipo", "Categoria", "Descrição", "Forma", "Valor"]];
-  [..._lancamentosCaixa].sort((a, b) => a.data - b.data).forEach(l => linhas.push([
+  const T = _areaCaixa === "transporte";
+  [...(T ? _lancTransp : _lancamentosCaixa)].sort((a, b) => a.data - b.data).forEach(l => linhas.push([
     l.data.toLocaleDateString("pt-BR"), l.data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-    l.tipo === "entrada" ? "Entrada" : "Saída", l.categoria, l.descricao, l.forma,
+    l.tipo === "entrada" ? (T ? "Ganho" : "Entrada") : (T ? "Custo" : "Saída"), l.categoria, l.descricao, l.forma,
     (l.tipo === "saida" ? -l.valor : l.valor).toFixed(2).replace(".", ","),
   ]));
   const csv = "﻿" + linhas.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  a.download = `caixa-${document.getElementById("caixa-mes").value || mesAtualStr()}.csv`;
+  a.download = `${T ? "transporte-escolar" : "caixa"}-${document.getElementById("caixa-mes").value || mesAtualStr()}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
