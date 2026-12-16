@@ -1,0 +1,101 @@
+/* ── Topo com vídeo (TESTE) ──────────────────────────────────────────────────
+   Substitui a foto de fundo do topo por um vídeo curto (vertical, 9:16).
+   Modelo 1 (celular): vídeo ocupa o topo inteiro, texto por cima.
+   Modelo 2 (celular): texto em cima e o vídeo num cartão vertical abaixo.
+   No computador os dois ficam iguais: texto à esquerda, vídeo em cartão à direita,
+   com a capa do vídeo desfocada no fundo (o vídeo é vertical e estreito, esticado
+   na largura toda do computador ficaria cortado e borrado). */
+
+.hero-section.hero-video{
+  background:#2B0D1E !important;          /* ignora a foto de fundo que o script.js aplica */
+  background-image:none !important;
+  padding:0;text-align:left;isolation:isolate;
+}
+.hero-video__fundo{
+  position:absolute;inset:-40px;z-index:-2;
+  background:url("assets/video-topo-capa.jpg") center/cover no-repeat;
+  filter:blur(28px) saturate(1.2);transform:scale(1.1);
+}
+.hero-video__fundo::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(120deg,rgba(43,13,30,.92) 0%,rgba(122,31,75,.78) 55%,rgba(43,13,30,.6) 100%);
+}
+.hero-video__inner{
+  max-width:1100px;margin:0 auto;padding:3rem 1.5rem;
+  display:grid;grid-template-columns:1fr auto;gap:3rem;align-items:center;
+}
+.hero-video .hero-content{max-width:560px;margin:0}
+.hero-video .hero-section-h2,
+.hero-video h2{font-size:2.6rem;line-height:1.12;text-shadow:0 2px 18px rgba(0,0,0,.35)}
+.hero-video p{font-size:1.05rem}
+
+.hero-video__botoes{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.4rem}
+.hero-video__btn{
+  display:inline-flex;align-items:center;gap:.5rem;padding:.85rem 1.3rem;border-radius:999px;
+  font-weight:700;font-size:.98rem;text-decoration:none;transition:transform .15s,box-shadow .15s;
+}
+.hero-video__btn--principal{background:#D4A24C;color:#2B0D1E;box-shadow:0 8px 22px rgba(212,162,76,.35)}
+.hero-video__btn--sec{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3)}
+.hero-video__btn:hover{transform:translateY(-2px)}
+
+/* Cartão do vídeo */
+.hero-video__card{
+  position:relative;width:260px;aspect-ratio:9/16;border-radius:26px;overflow:hidden;
+  box-shadow:0 24px 60px rgba(0,0,0,.45),0 0 0 4px rgba(255,255,255,.14);
+  transform:rotate(2deg);background:#2B0D1E;
+}
+.hero-video__card video{width:100%;height:100%;object-fit:cover;display:block}
+.hero-video__som{
+  position:absolute;right:10px;top:10px;width:38px;height:38px;border-radius:50%;border:0;
+  background:rgba(0,0,0,.45);color:#fff;font-size:.95rem;cursor:pointer;backdrop-filter:blur(4px);
+}
+.hero-video__som[hidden]{display:none}
+
+/* ── Celular ── */
+@media (max-width:767px){
+  .hero-video__inner{grid-template-columns:1fr;gap:1.4rem;padding:2rem 1.1rem 1.8rem;text-align:center}
+  .hero-video .hero-content{margin:0 auto}
+  .hero-video h2{font-size:1.75rem}
+  .hero-video p{font-size:.95rem}
+  .hero-video__botoes{justify-content:center}
+
+  /* Modelo 2: cartão abaixo do texto */
+  .hero-video--card .hero-video__card{width:min(68vw,270px);margin:0 auto;transform:none}
+
+  .hero-video__btn{padding:.75rem 1.05rem;font-size:.9rem}
+
+  /* Modelo 1: vídeo ocupa o topo inteiro, sem cortar o "Bora fazer o teu pedido?" do rodapé dele */
+  .hero-video--fundo .hero-video__inner{display:block;padding:0;position:relative;min-height:min(177vw,720px)}
+  .hero-video--fundo .hero-video__card{
+    position:absolute;inset:0;width:auto;aspect-ratio:auto;border-radius:0;transform:none;box-shadow:none;
+  }
+  .hero-video--fundo .hero-video__card video{object-position:center bottom}
+  .hero-video--fundo .hero-video__card::after{ /* escurece só o alto, onde fica o texto */
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(to bottom,rgba(43,13,30,.9) 0%,rgba(43,13,30,.55) 30%,transparent 48%);
+  }
+  .hero-video--fundo .hero-content{position:relative;z-index:2;padding:1.5rem 1.1rem 0}
+  .hero-video--fundo .hero-content p{display:none} /* o próprio vídeo já tem "Bora fazer o teu pedido?" */
+  .hero-video--fundo .hero-video__botoes{margin-top:1rem}
+  .hero-video--fundo .hero-video__btn--sec{display:none}
+}
+
+/* Quem pede "reduzir movimento" no celular vê só a capa parada */
+@media (prefers-reduced-motion:reduce){
+  .hero-video__card video{display:none}
+  .hero-video__card{background:url("assets/video-topo-capa.jpg") center/cover}
+}
+
+/* Seletor de modelo — só na página de teste */
+.teste-modelo{
+  position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;
+  display:flex;gap:4px;padding:5px;border-radius:999px;background:#2B0D1E;box-shadow:0 8px 24px rgba(0,0,0,.35);
+  font:600 .82rem Inter,sans-serif;
+}
+.teste-modelo button{border:0;border-radius:999px;padding:.5rem .9rem;background:transparent;color:#fff;cursor:pointer}
+.teste-modelo button.ativo{background:#D4A24C;color:#2B0D1E}
+@media (min-width:768px){.teste-modelo{display:none}} /* no computador os dois modelos são iguais */
+
+/* Mesmo se a cor de fundo do painel for clara, o texto do topo com vídeo fica branco */
+.hero-section.hero-video.hero-section--claro{color:#fff}
+.hero-section.hero-video.hero-section--claro .hero-tag{background:#ffffff1a;border-color:#ffffff33;color:#fff}
