@@ -2293,8 +2293,8 @@ const _horaDe = (p) => {
   return dt ? dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "--:--";
 };
 // Para a loja: "Nº 2 · #KP7Q2". Para o cliente: só o código (o número do dia não vai para ele).
-const _nomePedido = (p) => p.numero ? `Nº ${p.numero}${p.codigo ? ` · #${p.codigo}` : ""}` : `#${p.codigo || p.docId.slice(0, 6)}`;
-const _codigoCliente = (p) => p.codigo ? `#${p.codigo}` : "";
+const _nomePedido = (p) => _escAttr(p.numero ? `Nº ${p.numero}${p.codigo ? ` · #${p.codigo}` : ""}` : `#${p.codigo || p.docId.slice(0, 6)}`); // escapado: numero/codigo vêm do site
+const _codigoCliente = (p) => p.codigo ? _escAttr(`#${p.codigo}`) : ""; // escapado: codigo vem do site
 function _gerarCodigoPedido() {
   const L = "ABCDEFGHJKLMNPQRSTUVWXYZ", A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const r = (c) => c[Math.floor(Math.random() * c.length)];
@@ -6287,7 +6287,7 @@ function imprimirRelatorioMensal() {
       <tr>
         <td>${dt ? dt.toLocaleDateString('pt-BR') + " " + dt.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'}) : '–'}</td>
         <td>${_escAttr(p.cliente || '–')}</td>
-        <td>${(p.itens || []).map(i => `${i.quantidade ?? i.qtd ?? 1}x ${i.nome}`).join(", ")}${Number(p.taxaEntrega) ? ` + tele ${_brl(p.taxaEntrega)}` : ""}</td>
+        <td>${(p.itens || []).map(i => `${Number(i.quantidade ?? i.qtd ?? 1) || 1}x ${_escAttr(i.nome)}`).join(", ")}${Number(p.taxaEntrega) ? ` + tele ${_brl(p.taxaEntrega)}` : ""}</td>
         <td>${_escAttr(p.pagamento || '–')}</td>
         <td style="text-align:right">${_brl(p.total)}</td>
       </tr>` };

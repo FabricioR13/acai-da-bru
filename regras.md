@@ -14,13 +14,13 @@ service cloud.firestore {
     function isAdmin() {
       return request.auth != null
         && request.auth.token.email != null
-        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email));
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
     }
 
     // A lista de acesso: cada pessoa logada só consegue ver o PRÓPRIO item (para o painel
     // saber se ela tem acesso). Ninguém altera pelo site — só pelo Console do Firebase.
     match /admins/{email} {
-      allow read: if request.auth != null && request.auth.token.email == email;
+      allow read: if request.auth != null && request.auth.token.email.lower() == email;
       allow write: if false;
     }
 
@@ -39,8 +39,10 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // "geral" e as outras são públicas (o site precisa). Se um dia existir o documento
+    // "privado" (CPF, contrato), só admin lê.
     match /configuracoes/{doc} {
-      allow read: if true;
+      allow read: if doc != 'privado' || isAdmin();
       allow write: if isAdmin();
     }
 
@@ -60,7 +62,17 @@ service cloud.firestore {
                     && request.resource.data.total is number
                     && request.resource.data.total >= 0 && request.resource.data.total < 5000
                     && request.resource.data.itens is list
-                    && request.resource.data.itens.size() > 0 && request.resource.data.itens.size() <= 50;
+                    && request.resource.data.itens.size() > 0 && request.resource.data.itens.size() <= 50
+                    // segurança (dez/2026): ID automático do Firebase e campos de texto com tipo e tamanho
+                    && doc.matches('^[A-Za-z0-9]{20}$')
+                    && (request.resource.data.get('numero', null) == null || request.resource.data.numero is int)
+                    && (request.resource.data.get('codigo', null) == null || (request.resource.data.codigo is string && request.resource.data.codigo.size() <= 12))
+                    && request.resource.data.get('cliente', '') is string && request.resource.data.get('cliente', '').size() <= 80
+                    && request.resource.data.get('telefone', '') is string && request.resource.data.get('telefone', '').size() <= 13
+                    && request.resource.data.get('bairro', '') is string && request.resource.data.get('bairro', '').size() <= 60
+                    && request.resource.data.get('observacoes', '') is string && request.resource.data.get('observacoes', '').size() <= 500
+                    && request.resource.data.get('pagamento', '') is string && request.resource.data.get('pagamento', '').size() <= 60
+                    && request.resource.data.get('troco', '') is string && request.resource.data.get('troco', '').size() <= 10;
       allow read, update, delete: if isAdmin();
     }
 
@@ -99,7 +111,9 @@ service cloud.firestore {
     }
 
     match /contadores/{doc} {
-      allow read: if true;
+      // o site lê só o contador do dia; a lista de todos os dias (movimento da loja) só admin
+      allow get: if true;
+      allow list: if isAdmin();
       allow create: if request.resource.data.keys().hasOnly(['total'])
                     && request.resource.data.total == 1;
       allow update: if request.resource.data.keys().hasOnly(['total'])
