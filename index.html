@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <!-- Estilos -->
     <link rel="stylesheet" href="style.css?v=20261211b" />
+    <link rel="stylesheet" href="video-topo.css?v=20261218a" />
     <title>Açaí da Bru</title>
     <link rel="icon" type="image/png" href="assets/favicon.png">
     <!-- Prévia do link ao compartilhar (WhatsApp, Instagram, Facebook). Se o site mudar de
@@ -59,12 +60,25 @@
         </div>
     </header>
 
-    <section class="hero-section" id="inicio">
-        <div class="hero-content">
-            <!-- Preenchido pelo script.js com base em configuracoes/geral (heroTag/heroTitulo/heroSubtitulo) -->
-            <span class="hero-tag">Açaí tem amor em cada colher</span>
-            <h2>Mais que açaí, é sobre momentos doces e especiais</h2>
-            <p>Do seu jeito, do seu gosto — peça em poucos cliques</p>
+    <!-- Topo com vídeo (aprovado pela Bru em dez/2026, modelo 1). Para trocar o vídeo: substituir
+         assets/video-topo.mp4 e assets/video-topo-capa.jpg com os mesmos nomes e subir a versão (?v=) abaixo. -->
+    <section class="hero-section hero-video hero-video--fundo" id="inicio">
+        <div class="hero-video__fundo" aria-hidden="true"></div>
+        <div class="hero-video__inner">
+            <div class="hero-content">
+                <!-- Preenchido pelo script.js com base em configuracoes/geral (heroTag/heroTitulo/heroSubtitulo) -->
+                <span class="hero-tag">Açaí tem amor em cada colher</span>
+                <h2>Mais que açaí, é sobre momentos doces e especiais</h2>
+                <p>Do seu jeito, do seu gosto — peça em poucos cliques</p>
+                <div class="hero-video__botoes">
+                    <a class="hero-video__btn hero-video__btn--principal" href="#produtos"><i class="fa-solid fa-ice-cream" aria-hidden="true"></i> Fazer meu pedido</a>
+                    <a class="hero-video__btn hero-video__btn--sec" href="#promocoes"><i class="fa-solid fa-fire" aria-hidden="true"></i> Ver promoções</a>
+                </div>
+            </div>
+            <div class="hero-video__card">
+                <video id="hero-video" data-src="assets/video-topo.mp4?v=20261218a" poster="assets/video-topo-capa.jpg?v=20261218a"
+                    autoplay muted loop playsinline preload="metadata" aria-label="Vídeo de um açaí da Bru sendo servido"></video>
+            </div>
         </div>
     </section>
 
@@ -385,6 +399,25 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
     <script src="./script.js?v=20261211b"></script>
+    <script>
+    // Vídeo do topo: só baixa se o cliente não estiver em "economia de dados" / internet 2G
+    // nem com "reduzir movimento" ligado — nesses casos fica só a capa (poster).
+    (function () {
+        var v = document.getElementById("hero-video");
+        if (!v) return;
+        var c = navigator.connection || {};
+        var economia = c.saveData || /(^|-)2g$/.test(c.effectiveType || "");
+        var semMovimento = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (economia || semMovimento) return;
+        v.src = v.dataset.src;
+        var tocar = function () { var p = v.play(); if (p && p.catch) p.catch(function () {}); };
+        tocar();
+        // Pausa quando sai da tela (economiza bateria) e volta quando aparece
+        if ("IntersectionObserver" in window) {
+            new IntersectionObserver(function (e) { e[0].isIntersecting ? tocar() : v.pause(); }, { threshold: 0.15 }).observe(v);
+        }
+    })();
+    </script>
 </body>
 
 </html>

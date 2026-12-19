@@ -1,4 +1,4 @@
-/* ── Topo com vídeo (TESTE) ──────────────────────────────────────────────────
+/* ── Topo com vídeo ──────────────────────────────────────────────────
    Substitui a foto de fundo do topo por um vídeo curto (vertical, 9:16).
    Modelo 1 (celular): vídeo ocupa o topo inteiro, texto por cima.
    Modelo 2 (celular): texto em cima e o vídeo num cartão vertical abaixo.
@@ -85,16 +85,6 @@
   .hero-video__card video{display:none}
   .hero-video__card{background:url("assets/video-topo-capa.jpg") center/cover}
 }
-
-/* Seletor de modelo — só na página de teste */
-.teste-modelo{
-  position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;
-  display:flex;gap:4px;padding:5px;border-radius:999px;background:#2B0D1E;box-shadow:0 8px 24px rgba(0,0,0,.35);
-  font:600 .82rem Inter,sans-serif;
-}
-.teste-modelo button{border:0;border-radius:999px;padding:.5rem .9rem;background:transparent;color:#fff;cursor:pointer}
-.teste-modelo button.ativo{background:#D4A24C;color:#2B0D1E}
-@media (min-width:768px){.teste-modelo{display:none}} /* no computador os dois modelos são iguais */
 
 /* Mesmo se a cor de fundo do painel for clara, o texto do topo com vídeo fica branco */
 .hero-section.hero-video.hero-section--claro{color:#fff}

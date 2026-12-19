@@ -1354,14 +1354,20 @@
           <input type="text" id="config-hero-tag" placeholder="Ex: Açaí tem amor em cada colher">
         </div>
         <div class="form-group full">
-          <label>Título do banner</label>
-          <input type="text" id="config-hero-titulo" placeholder="Ex: Mais que açaí, é sobre momentos doces e especiais">
+          <label>Título do topo <small style="color:var(--muted)">(aparece por cima do vídeo — o ideal é até umas 45 letras, para não cobrir o copo)</small></label>
+          <input type="text" id="config-hero-titulo" maxlength="70" placeholder="Ex: Mais que açaí, é sobre momentos doces e especiais">
         </div>
         <div class="form-group full">
-          <label>Subtítulo do banner</label>
+          <label>Subtítulo do topo <small style="color:var(--muted)">(aparece só no computador — no celular o próprio vídeo já chama para o pedido)</small></label>
           <input type="text" id="config-hero-subtitulo" placeholder="Ex: Monte do seu jeito e peça em poucos cliques">
         </div>
         <div class="form-group full">
+          <p style="font-size:.85rem;background:rgba(212,162,76,.12);border:1px solid rgba(212,162,76,.45);border-radius:8px;padding:10px 12px;margin:0">
+            <i class="fa-solid fa-video"></i> O topo do site agora tem vídeo. Para trocar o vídeo, é só mandar o novo para a TF Solutions pelo WhatsApp (de preferência em pé e com até 10 segundos).
+          </p>
+        </div>
+        <!-- Cor de fundo e foto de fundo do topo: escondidas porque o topo agora é o vídeo (os campos continuam aqui para o salvar não quebrar) -->
+        <div class="form-group full" style="display:none">
           <label>Cor de fundo da faixa de destaque <small style="color:var(--muted)">(onde fica o texto de destaque — a cor do texto se ajusta automaticamente para continuar legível)</small></label>
           <input type="color" id="config-hero-cor-fundo" value="#2B0D1E">
           <label class="toggle-row" style="margin-top:8px"><input type="checkbox" id="config-hero-degrade-ativo" onchange="alternarDegradeHero()"> Usar degradê (duas cores)</label>
@@ -1460,7 +1466,7 @@
           </div>
         </div>
 
-        <div class="form-group full">
+        <div class="form-group full" style="display:none">
           <label>Foto de fundo da seção principal (hero) <small style="color:var(--muted)">(aparece atrás do título/subtítulo, logo abaixo das categorias — recomendado: ~1600×500px, formato bem largo. Uma camada escura é aplicada por cima automaticamente para o texto continuar legível)</small></label>
           <div class="img-tabs">
             <button type="button" id="config-tab-banner-url" class="btn btn-primary btn-sm" onclick="alternarAbaImagemBanner('url')">
